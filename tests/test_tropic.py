@@ -195,14 +195,15 @@ async def test_out_of_range_rejected(hass: HomeAssistant, aioclient_mock) -> Non
     assert patch_bodies(aioclient_mock) == []
 
 
-async def test_busy_unit_retried(hass: HomeAssistant, aioclient_mock) -> None:
+@pytest.mark.parametrize("busy_body", ['{"error":"timeout"}', '{"error":"Request timed out."}'])
+async def test_busy_unit_retried(hass: HomeAssistant, aioclient_mock, busy_body: str) -> None:
     await setup(hass, aioclient_mock)
     calls = {"n": 0}
 
     async def flaky(method, url, data):
         calls["n"] += 1
         if calls["n"] < 3:
-            return AiohttpClientMockResponse(method, url, status=500, text='{"error":"timeout"}')
+            return AiohttpClientMockResponse(method, url, status=500, text=busy_body)
         return AiohttpClientMockResponse(method, url, status=200, text="")
 
     aioclient_mock.patch(tropic_url(), side_effect=flaky)

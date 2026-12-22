@@ -35,6 +35,16 @@ class TropicInvalidCombination(TropicApiError):
     """The cloud rejected the heat mode / power mode pair a command would produce."""
 
 
+def _is_command_timeout(text: str) -> bool:
+    """True when the cloud says the heat pump didn't answer in time.
+
+    Seen as {"error":"timeout"}, {"error":"Request timed out."} and a
+    ReplyStatus payload.
+    """
+    lowered = text.lower()
+    return "timeout" in lowered or "timed out" in lowered or "replystatus" in lowered
+
+
 class TropicApiClient:
     """Talks to the same cloud endpoints the PoolSync app uses."""
 
@@ -102,7 +112,7 @@ class TropicApiClient:
                     raise TropicAuthError(f"Not authorized for {path} (HTTP {resp.status})")
                 if resp.status >= 400:
                     text = await resp.text()
-                    if resp.status >= 500 and ("timeout" in text or "ReplyStatus" in text):
+                    if resp.status >= 500 and _is_command_timeout(text):
                         raise TropicCommandTimeout(f"Heat pump did not answer: {text[:200]}")
                     if "Invalid combination" in text:
                         raise TropicInvalidCombination(text[:200])
